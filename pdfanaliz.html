@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Öğrenme Asistanı PRO - Akademik Sürüm</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Tesseract.js (OCR Motoru) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    
+    <script>
+        // PDF.js worker ayarı
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        /* Özelleştirilmiş scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-brand-600 text-white p-1.5 rounded-lg">
+                    <i class="ph ph-flask text-xl"></i>
+                </div>
+                <span class="font-bold text-lg tracking-tight text-slate-900">PDF Asistanı <span class="text-brand-600 text-sm align-top">AKADEMİK</span></span>
+            </div>
+            <div class="text-sm font-medium text-slate-500 flex items-center gap-1">
+                <i class="ph ph-shield-check text-emerald-500 text-lg"></i> Gelişmiş Teknik Tarama Aktif
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-5xl mx-auto w-full p-4 md:p-8 flex flex-col items-center justify-center">
+        
+        <!-- Header -->
+        <header id="main-header" class="text-center mb-10 mt-4 md:mt-10 fade-in w-full">
+            <h1 class="text-3xl md:text-5xl font-extrabold text-slate-900 mb-4 tracking-tight">Akademik Metinleri <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-indigo-600">Teknik Formata</span> Dönüştürün</h1>
+            <p class="text-slate-500 text-lg max-w-2xl mx-auto leading-relaxed">Makaleleri, teknik belgeleri ve kitapları derinlemesine analiz edin. Yüksek kapasiteli profesyonel özetler ve akademik seviye testler oluşturun.</p>
+        </header>
+
+        <!-- Upload Section -->
+        <div id="upload-section" class="w-full max-w-2xl mx-auto fade-in">
+            <div class="glass-panel shadow-soft rounded-3xl p-2">
+                <label for="pdf-upload" class="flex flex-col items-center justify-center w-full h-72 border-2 border-slate-200 border-dashed rounded-[1.25rem] cursor-pointer bg-slate-50/50 hover:bg-brand-50 hover:border-brand-300 transition-all duration-300 group">
+                    <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                        <div class="w-20 h-20 mb-4 rounded-full bg-white shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform duration-300 group-hover:shadow-md">
+                            <i class="ph ph-file-pdf text-4xl text-brand-600"></i>
+                        </div>
+                        <p class="mb-2 text-base text-slate-700 font-medium"><span class="font-semibold text-brand-600">PDF Yükle</span> veya sürükleyip bırak</p>
+                        <p class="text-sm text-slate-400">Yüksek Kapasite (Maks. 100 Sayfa / Gelişmiş AI İşleme)</p>
+                    </div>
+                    <input id="pdf-upload" type="file" accept=".pdf" class="hidden" />
+                </label>
+            </div>
+            
+            <!-- Settings Card -->
+            <div class="mt-6 bg-white shadow-soft rounded-2xl p-6 border border-slate-200 space-y-5">
+                
+                <!-- API Key Input (NEW) -->
+                <div>
+                    <label for="api-key-input" class="block font-semibold text-slate-800 mb-1">Gemini API Anahtarı <span class="font-normal text-slate-500 text-sm">(Yerel kullanım için)</span></label>
+                    <div class="flex gap-2">
+                        <input type="password" id="api-key-input" class="flex-1 bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-xl focus:ring-brand-500 focus:border-brand-500 block w-full p-2.5 transition-colors" placeholder="AIzaSy...">
+                        <button type="button" id="save-key-btn" onclick="saveApiKey()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
+                            Kaydet
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2"><a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-brand-600 hover:underline">Google AI Studio</a> üzerinden ücretsiz anahtar alabilirsiniz. Şifreniz tarayıcınızdan dışarı çıkmaz.</p>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- OCR Checkbox -->
+                <div class="flex items-start gap-3">
+                    <div class="flex items-center h-6 mt-0.5">
+                        <input id="force-ocr" type="checkbox" class="w-5 h-5 text-brand-600 bg-slate-100 border-slate-300 rounded focus:ring-brand-600 cursor-pointer transition-colors">
+                    </div>
+                    <div>
+                        <label for="force-ocr" class="font-semibold text-slate-800 cursor-pointer select-none">Kapsamlı Formül/Grafik Taraması (Zorunlu OCR)</label>
+                        <p class="text-slate-500 text-sm mt-1 leading-snug">Metin dışındaki tüm akademik grafiklerin ve içe gömülü tabloların taranmasını zorlar. Yalnızca görsel ağırlıklı veya eski taranmış belgeler için kullanın. <span class="text-amber-600 font-medium bg-amber-50 px-1.5 py-0.5 rounded text-xs ml-1">İşlem süresini uzatır</span></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Processing State -->
+        <div id="loading-section" class="hidden w-full max-w-xl mx-auto py-12 fade-in">
+            <div class="bg-white shadow-soft border border-slate-200 rounded-3xl p-8 text-center">
+                <div class="relative w-24 h-24 mx-auto mb-6">
+                    <!-- Animasyonlu Daireler -->
+                    <div class="absolute inset-0 border-4 border-brand-100 rounded-full"></div>
+                    <div class="absolute inset-0 border-4 border-brand-600 rounded-full border-t-transparent animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="ph ph-cpu text-3xl text-brand-600 animate-pulse"></i>
+                    </div>
+                </div>
+                
+                <h3 id="loading-text" class="text-xl font-bold text-slate-800 mb-2">Akademik Belge Çözümleniyor...</h3>
+                <p id="loading-subtext" class="text-slate-500 text-sm font-medium mb-6">Metin yoğunluğuna göre işlem 1-2 dakika sürebilir. Lütfen bekleyin.</p>
+
+                <!-- Modern Progress Bar -->
+                <div class="w-full bg-slate-100 rounded-full h-2.5 mb-2 overflow-hidden relative">
+                    <div id="progress-bar" class="bg-brand-600 h-2.5 rounded-full transition-all duration-300 ease-out relative" style="width: 0%">
+                        <div class="absolute top-0 left-0 right-0 bottom-0 bg-white/20 overflow-hidden"></div>
+                    </div>
+                </div>
+                <div class="flex justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    <span id="progress-step-text">Başlıyor</span>
+                    <span id="progress-percentage">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error State -->
+        <div id="error-section" class="hidden w-full max-w-md mx-auto fade-in">
+            <div class="bg-red-50 border border-red-200 rounded-3xl p-6 text-center shadow-sm">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="ph ph-warning text-3xl text-red-600"></i>
+                </div>
+                <h3 class="text-lg font-bold text-red-900 mb-2">İşlem Başarısız</h3>
+                <p id="error-message" class="text-red-700 text-sm mb-6 leading-relaxed">Bilinmeyen bir hata oluştu.</p>
+                <button onclick="resetApp()" class="w-full py-3 bg-red-600 text-white font-semibold rounded-xl hover:bg-red-700 transition-colors shadow-sm">
+                    Geri Dön & Tekrar Dene
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-section" class="hidden w-full mt-2 fade-in">
+            
+            <div class="bg-white shadow-soft border border-slate-200 rounded-[2rem] overflow-hidden">
+                <!-- Tabs Navigation -->
+                <div class="flex border-b border-slate-100 bg-slate-50/50 px-2 pt-2 sm:px-6 sm:pt-4">
+                    <button onclick="switchTab('notes')" id="tab-notes" class="flex-1 sm:flex-none px-6 py-4 font-semibold text-sm rounded-t-2xl transition-all duration-200 border-b-2 border-brand-600 text-brand-700 bg-white">
+                        <i class="ph ph-books mr-2 text-lg align-text-bottom"></i> Teknik Analiz Notları
+                    </button>
+                    <button onclick="switchTab('quiz')" id="tab-quiz" class="flex-1 sm:flex-none px-6 py-4 font-semibold text-sm rounded-t-2xl transition-all duration-200 border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:bg-white/50">
+                        <i class="ph ph-exam mr-2 text-lg align-text-bottom"></i> Akademik Düzey Test
+                    </button>
+                </div>
+
+                <!-- Notes Content -->
+                <div id="content-notes" class="p-4 sm:p-8">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                        <div>
+                            <h2 class="text-2xl font-extrabold text-slate-900">Kapsamlı Konu Özeti ve Analizi</h2>
+                            <p class="text-slate-500 text-sm mt-1">Yükseköğrenim/Lisansüstü seviyesinde teknik kavramsal çözümleme.</p>
+                        </div>
+                        <button onclick="copyNotes()" class="flex items-center justify-center gap-2 text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 px-5 py-2.5 rounded-xl transition-colors">
+                            <i class="ph ph-copy text-lg"></i> Notları Kopyala
+                        </button>
+                    </div>
+                    
+                    <ul id="notes-list" class="space-y-6">
+                        <!-- Notes inject here -->
+                    </ul>
+                </div>
+
+                <!-- Quiz Content -->
+                <div id="content-quiz" class="hidden p-4 sm:p-8 bg-slate-50/50">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                        <div>
+                            <h2 class="text-2xl font-extrabold text-slate-900">Teknik Değerlendirme Testi</h2>
+                            <p class="text-slate-500 text-sm mt-1">Belgenin metodolojisine ve teknik detaylarına yönelik çoktan seçmeli analiz.</p>
+                        </div>
+                        <div class="bg-white shadow-sm px-5 py-2.5 rounded-xl border border-slate-200 flex items-center gap-3">
+                            <span class="text-sm font-semibold text-slate-500">Skor:</span>
+                            <span id="score-display" class="font-bold text-brand-600 text-lg">0 / 0</span>
+                        </div>
+                    </div>
+                    
+                    <div id="quiz-container" class="space-y-6">
+                        <!-- Quiz inject here -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-8 text-center pb-8">
+                <button onclick="resetApp()" class="inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-semibold rounded-2xl hover:bg-slate-50 hover:border-slate-400 hover:shadow-sm transition-all">
+                    <i class="ph ph-arrow-counter-clockwise text-xl"></i> Yeni Bir PDF Analiz Et
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // API Settings (Varsayılan boş, lokalden veya kullanıcı girdisinden alınacak)
+        const apiKey = ""; 
+        
+        // DOM Elements
+        const mainHeader = document.getElementById('main-header');
+        const uploadInput = document.getElementById('pdf-upload');
+        const uploadSection = document.getElementById('upload-section');
+        const loadingSection = document.getElementById('loading-section');
+        const loadingText = document.getElementById('loading-text');
+        const loadingSubtext = document.getElementById('loading-subtext');
+        const progressBar = document.getElementById('progress-bar');
+        const progressPercentage = document.getElementById('progress-percentage');
+        const progressStepText = document.getElementById('progress-step-text');
+        
+        const errorSection = document.getElementById('error-section');
+        const errorMessage = document.getElementById('error-message');
+        const resultsSection = document.getElementById('results-section');
+        
+        const tabNotes = document.getElementById('tab-notes');
+        const tabQuiz = document.getElementById('tab-quiz');
+        const contentNotes = document.getElementById('content-notes');
+        const contentQuiz = document.getElementById('content-quiz');
+        const notesList = document.getElementById('notes-list');
+        const quizContainer = document.getElementById('quiz-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const forceOcrCheckbox = document.getElementById('force-ocr');
+        const apiKeyInput = document.getElementById('api-key-input');
+
+        // State
+        let currentQuizData = [];
+        let score = 0;
+        let answeredQuestions = new Set();
+        let rawNotesText = "";
+
+        // Sayfa yüklendiğinde hafızadaki API anahtarını kutuya otomatik doldur
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('pdf_assistant_api_key');
+            if (savedKey) {
+                apiKeyInput.value = savedKey;
+            }
+        });
+
+        // API anahtarını yerel hafızaya kaydet
+        function saveApiKey() {
+            const key = apiKeyInput.value.trim();
+            if (key) {
+                localStorage.setItem('pdf_assistant_api_key', key);
+                const btn = document.getElementById('save-key-btn');
+                const originalText = btn.textContent;
+                
+                btn.innerHTML = '<i class="ph ph-check mr-1 text-lg align-text-bottom"></i> Kaydedildi';
+                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+                btn.classList.remove('bg-slate-800', 'hover:bg-slate-700');
+                
+                setTimeout(() => {
+                    btn.textContent = "Kaydet";
+                    btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+                    btn.classList.add('bg-slate-800', 'hover:bg-slate-700');
+                }, 2000);
+            }
+        }
+
+        // Event Listeners
+        uploadInput.addEventListener('change', handleFileUpload);
+
+        function updateProgress(percent, stepName, description) {
+            progressBar.style.width = `${percent}%`;
+            progressPercentage.textContent = `${Math.round(percent)}%`;
+            progressStepText.textContent = stepName;
+            
+            loadingText.textContent = stepName;
+            if (description) loadingSubtext.textContent = description;
+        }
+
+        // Metin Temizleyici
+        function sanitizeText(text) {
+            return text
+                .replace(/[\x00-\x1F\x7F-\x9F]/g, "") 
+                .replace(/\s+/g, ' ') 
+                .trim();
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            if (file.type !== "application/pdf") {
+                showError("Lütfen geçerli bir PDF dosyası yükleyin.");
+                return;
+            }
+
+            // GÜVENLİK/BAĞLANTI KONTROLÜ: API Anahtarı var mı?
+            const userKey = apiKeyInput.value.trim();
+            if (!userKey && !apiKey) {
+                showError("Lütfen önce 'Ayarlar' kısmına Gemini API Anahtarınızı girin ve kaydedin.");
+                return;
+            }
+
+            startProcess();
+
+            try {
+                updateProgress(2, "Dosya Hazırlanıyor", "PDF yerel belleğe alınıyor...");
+                const isForceOcr = forceOcrCheckbox.checked;
+                
+                // 1. AŞAMA: PDF'i Çıkar 
+                const rawExtractedText = await extractTextFromPDF(file, isForceOcr);
+                
+                updateProgress(65, "Metin Temizleniyor", "Karakter seti analizi ve optimizasyonu yapılıyor...");
+                
+                // 2. AŞAMA: Metni Temizle
+                let extractedText = sanitizeText(rawExtractedText);
+                
+                if (extractedText.length < 50) {
+                    throw new Error("Görsel tarama dâhil PDF'den okunabilir bir veri elde edilemedi. Dosya şifreli veya hasarlı olabilir.");
+                }
+
+                if (extractedText.length > 400000) {
+                    extractedText = extractedText.substring(0, 400000) + "... [Büyük dosya limiti nedeniyle metin bu noktada kısaltıldı]";
+                    console.warn("Metin 400.000 karakter sınırına ulaştı ve kısaltıldı.");
+                }
+
+                updateProgress(75, "Akademik Analiz Motoru Çalışıyor", "Teknik detaylar, formüller ve temel argümanlar sentezleniyor (Bekleyin)...");
+                
+                // 3. AŞAMA: AI İsteği
+                const generatedData = await generateContent(extractedText);
+                
+                updateProgress(100, "İşlem Tamamlandı", "Sonuçlar derleniyor...");
+                
+                setTimeout(() => {
+                    renderResults(generatedData);
+                }, 500);
+
+            } catch (error) {
+                console.error("İşlem hatası:", error);
+                showError(error.message || "Bilinmeyen bir hata oluştu.");
+            } finally {
+                uploadInput.value = ''; 
+            }
+        }
+
+        async function extractTextFromPDF(file, isForceOcr) {
+            const arrayBuffer = await file.arrayBuffer();
+            const typedarray = new Uint8Array(arrayBuffer);
+            
+            const loadingTask = pdfjsLib.getDocument(typedarray);
+            const pdf = await loadingTask.promise;
+            
+            let fullText = '';
+            const maxPagesToRead = Math.min(pdf.numPages, 100); 
+            let ocrWorker = null;
+            
+            const progressPerPage = 60 / maxPagesToRead; 
+            let currentProgress = 2;
+            
+            for (let i = 1; i <= maxPagesToRead; i++) {
+                currentProgress += progressPerPage;
+                
+                try {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    const cleanCharCount = pageText.replace(/\s/g, '').length;
+                    
+                    if (isForceOcr || cleanCharCount < 50) {
+                        updateProgress(currentProgress, "Görsel Teknik Tarama (OCR)", `Sayfa ${i} / ${maxPagesToRead} grafik ve formül bazlı taranıyor...`);
+                        
+                        const viewport = page.getViewport({ scale: 1.5 });
+                        const canvas = document.createElement('canvas');
+                        const context = canvas.getContext('2d');
+                        canvas.height = viewport.height;
+                        canvas.width = viewport.width;
+                        
+                        await page.render({ canvasContext: context, viewport: viewport }).promise;
+
+                        if (!ocrWorker) {
+                            updateProgress(currentProgress, "OCR Motoru Yükleniyor", "Teknik tarama kütüphanesi başlatılıyor...");
+                            ocrWorker = await Tesseract.createWorker('tur+eng', 1, {
+                                logger: m => {}
+                            });
+                        }
+                        
+                        const { data: { text } } = await ocrWorker.recognize(canvas);
+                        fullText += text + ' \n\n';
+                        
+                    } else {
+                        updateProgress(currentProgress, "Akademik Metin Taraması", `Sayfa ${i} / ${maxPagesToRead} sistem belleğine alınıyor...`);
+                        fullText += pageText + ' \n\n';
+                    }
+                    
+                } catch (pageErr) {
+                    console.warn(`Sayfa ${i} okunurken atlandı:`, pageErr);
+                }
+            }
+            
+            if (ocrWorker) {
+                await ocrWorker.terminate();
+            }
+            
+            return fullText;
+        }
+
+        async function generateContent(text) {
+            const promptText = `
+Sen ileri düzey bir profesör ve akademik araştırmacısın. Aşağıda verilen bilimsel/teknik/akademik metni derinlemesine analiz et. Bu metni okuyan bir uzmanın, mühendisin veya üniversite öğrencisinin kullanabileceği kapsamlı bir teknik çalışma kılavuzu hazırla.
+
+KATI KURALLAR:
+1. İLKOKUL VEYA LİSE DÜZEYİNDE BASİT CÜMLELER KURMA. Metindeki tüm teknik terminolojiyi, kuramları, metodolojiyi, istatistiksel sonuçları ve temel argümanları koruyarak "notes" (notlar) dizisini oluştur.
+2. "notes": Metni özetleyen 10 ila 15 adet DOYURUCU VE DETAYLI madde üret. Her madde konunun ilgili bölümünü akademik bir dille, kapsamlı açıklamalarla ele almalıdır. Yüzeysel cümleler kesinlikle yasaktır.
+3. "quiz": Tam olarak 5 sorudan oluşan teknik ve zorlayıcı bir test hazırla. Basit tanım soruları sorma; analiz yapmayı ve bilgiyi kavramayı gerektiren, akademik makale formatında sorular oluştur. Her soru için "options" (seçenekler) dizisi KESİNLİKLE TAM 4 elemanlı olmalıdır.
+4. ÇIKTI FORMATI: Asla kendi düşüncelerini yazma. Merhaba deme. Format dışına çıkma.
+5. "answerIndex" kesinlikle 0, 1, 2 veya 3 olmalıdır. "explanation" kısmında akademik ve net bir bilimsel açıklama yap.
+
+YALNIZCA GEÇERLİ, HATASIZ VE UZUN İÇERİKLİ BİR JSON ŞEMASI DÖNDÜR. (Başka bir karakter kullanma).
+
+Analiz Edilecek Metin:
+${text}
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                systemInstruction: { parts: [{ text: "Sen akademik, profesyonel ve son derece teknik analizler yapan bir uzmansın. Girdi metnindeki karmaşık detayları koruyarak analiz yaparsın. Yalnızca istenen JSON formatını üretirsin, asla dışına çıkmazsın." }] },
+                generationConfig: {
+                    maxOutputTokens: 8192,
+                    temperature: 0.3, 
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            notes: { type: "ARRAY", items: { type: "STRING" } },
+                            quiz: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        question: { type: "STRING" },
+                                        options: { type: "ARRAY", items: { type: "STRING" } },
+                                        answerIndex: { type: "INTEGER" },
+                                        explanation: { type: "STRING" }
+                                    }
+                                }
+                            }
+                        },
+                        required: ["notes", "quiz"]
+                    }
+                }
+            };
+
+            // KULLANICI KENDİ API ANAHTARINI GİRDİYSE GÜNCEL GENEL ERİŞİME AÇIK MODELİ (2.5-flash) KULLAN,
+            // SİSTEM İÇİNDE ÇALIŞIYORSA SİSTEMİN ÖZEL MODELİNİ KULLAN
+            const isCustomKey = apiKeyInput.value.trim() !== "";
+            const activeApiKey = isCustomKey ? apiKeyInput.value.trim() : apiKey;
+            
+            // 404 hatasını önlemek için güncel modele (gemini-2.5-flash) geçiş yapıldı.
+            const modelName = isCustomKey ? "gemini-2.5-flash" : "gemini-2.5-flash-preview-09-2025";
+            
+            let url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${activeApiKey}`;
+            
+            let responseData;
+            try {
+                responseData = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (error) {
+                // Eğer ilk denenen model 404 verirse, otomatik olarak alternatif modele (1.5-flash) fallback yap
+                if (error.status === 404) {
+                    console.warn("Ana model bulunamadı (404), alternatif modele geçiliyor...");
+                    updateProgress(80, "Bağlantı Optimizasyonu", "Alternatif modele geçiş yapılıyor...");
+                    
+                    url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${activeApiKey}`;
+                    try {
+                        responseData = await fetchWithRetry(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                    } catch (err2) {
+                        if (err2.status === 404) {
+                            throw new Error("Yapay zeka modeli bulunamadı (404). Lütfen Google AI Studio'da API anahtarınızın 'gemini-2.5-flash' veya 'gemini-1.5-flash' modellerine erişimi olduğundan emin olun.");
+                        }
+                        throw err2;
+                    }
+                } else {
+                    throw error;
+                }
+            }
+
+            // Yanıt ve güvenlik filtreleri analizi
+            const candidate = responseData.candidates?.[0];
+            if (!candidate) {
+                console.error("API Eksik Yanıt Detayı:", responseData);
+                throw new Error("Yapay zeka sunucusundan beklenen yanıt alınamadı. Sunucu yoğun olabilir veya API anahtarınızın kotası dolmuş olabilir.");
+            }
+
+            if (candidate.finishReason) {
+                if (candidate.finishReason === 'SAFETY') {
+                    throw new Error("Güvenlik Duvarı: Yüklenen PDF Google güvenlik politikalarına aykırı içerik barındırıyor.");
+                } else if (candidate.finishReason === 'RECITATION') {
+                    throw new Error("İçerik Filtresi: Telif hakkı veya alıntı kısıtlamaları nedeniyle analiz durduruldu.");
+                }
+            }
+
+            let responseText = candidate.content?.parts?.[0]?.text;
+            if (!responseText) {
+                throw new Error("Yapay zeka bu belge için geçerli bir içerik üretemedi. Belge okunamayacak kadar hasarlı veya boş olabilir.");
+            }
+            
+            let cleanText = responseText;
+            cleanText = cleanText.replace(/^`{3}(?:json)?\s*/i, '').replace(/`{3}\s*$/i, '');
+            
+            const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+                cleanText = jsonMatch[0];
+            }
+            
+            cleanText = cleanText.replace(/[\r\n\t]+/g, ' ');
+            
+            try {
+                return JSON.parse(cleanText);
+            } catch (parseError) {
+                console.warn("Standart Parse Başarısız. Kurtarma Modu Aktif...", parseError);
+                
+                try {
+                    let recovered = cleanText;
+                    recovered = recovered.replace(/,\s*$/g, '').replace(/,\s*([\]}])/g, '$1'); 
+                    
+                    const quoteCount = (recovered.match(/"/g) || []).length;
+                    if (quoteCount % 2 !== 0) {
+                        recovered = recovered.replace(/,\s*$/, ''); 
+                        recovered += '"'; 
+                    }
+                    
+                    let openBraces = (recovered.match(/\{/g) || []).length - (recovered.match(/\}/g) || []).length;
+                    let openBrackets = (recovered.match(/\[/g) || []).length - (recovered.match(/\]/g) || []).length;
+                    
+                    while(openBrackets > 0) { recovered += ']'; openBrackets--; }
+                    while(openBraces > 0) { recovered += '}'; openBraces--; }
+                    
+                    return JSON.parse(recovered);
+                } catch(e) {
+                    console.error("Kurtarma Başarısız:", e, "Orijinal Metin:", responseText);
+                    throw new Error("Belgeden elde edilen yoğun verinin işlenmesi sırasında API yapısal bir hata üretti. Çözüm için belge sayfalarını bölmeyi deneyebilirsiniz.");
+                }
+            }
+        }
+
+        async function fetchWithRetry(url, options, maxRetries = 4) {
+            const delays = [1000, 2500, 5000, 10000];
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        let errMsg = `HTTP ${response.status}`;
+                        try {
+                            const errData = await response.json();
+                            if (errData.error && errData.error.message) {
+                                errMsg = errData.error.message;
+                            }
+                        } catch(e) {}
+                        
+                        const error = new Error(errMsg);
+                        error.status = response.status;
+                        throw error;
+                    }
+                    return await response.json();
+                } catch (e) {
+                    // İstemci hatalarında (400, 401, 403) boşuna tekrar deneme yapma, direkt hatayı fırlat
+                    // 404'ü fallback yapabilmek için özel olarak fırlatıyoruz
+                    if (e.status && e.status >= 400 && e.status < 500 && e.status !== 429) {
+                        if (e.status === 400) throw new Error("Geçersiz İstek (400). API modeli veya format hatalı: " + e.message);
+                        if (e.status === 401 || e.status === 403) throw new Error("API Anahtarı geçersiz veya yetkisiz (401/403). Lütfen ayarlardan anahtarınızı kontrol edin.");
+                        if (e.status === 404) throw e; // Fallback mekanizması yakalayacak
+                        throw new Error(`API Hatası (${e.status}): ${e.message}`);
+                    }
+                    
+                    if (i === maxRetries - 1) throw new Error("Yapay zeka sunucusuna bağlanılamadı. Hata detayı: " + e.message);
+                    
+                    updateProgress(75 + (i*5), "Sunucu Bekleniyor", `İstek tekrarlanıyor (${i+1}/${maxRetries})...`);
+                    await new Promise(resolve => setTimeout(resolve, delays[i]));
+                }
+            }
+        }
+
+        function renderResults(data) {
+            loadingSection.classList.add('hidden');
+            mainHeader.classList.add('hidden'); 
+            resultsSection.classList.remove('hidden');
+            
+            // --- RENDER NOTES ---
+            notesList.innerHTML = '';
+            rawNotesText = "";
+            if (data.notes && Array.isArray(data.notes) && data.notes.length > 0) {
+                data.notes.forEach((note, index) => {
+                    if (typeof note !== 'string') return;
+                    rawNotesText += `${index + 1}. ${note}\n\n`;
+                    
+                    let formattedNote = note.replace(/^([^:]+:)/, '<span class="font-bold text-slate-800 text-base">$1</span>');
+                    
+                    const li = document.createElement('li');
+                    li.className = "flex items-start bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow group";
+                    li.innerHTML = `
+                        <div class="flex-shrink-0 mt-0.5 w-10 h-10 rounded-xl bg-brand-50 flex items-center justify-center text-brand-700 font-bold group-hover:bg-brand-600 group-hover:text-white transition-colors border border-brand-100 group-hover:border-brand-600">
+                            ${index + 1}
+                        </div>
+                        <p class="ml-5 text-slate-700 text-sm md:text-base leading-relaxed flex-1 text-justify">${formattedNote}</p>
+                    `;
+                    notesList.appendChild(li);
+                });
+            } else {
+                notesList.innerHTML = `
+                    <div class="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                        <i class="ph ph-empty text-4xl text-slate-400 mb-2"></i>
+                        <p class="text-slate-500 font-medium">Bu PDF'den yapılandırılmış teknik not çıkarılamadı.</p>
+                    </div>`;
+            }
+
+            // --- RENDER QUIZ ---
+            quizContainer.innerHTML = '';
+            let rawQuizData = Array.isArray(data.quiz) ? data.quiz : [];
+            
+            currentQuizData = rawQuizData.map(q => {
+                if (!q || !q.question) return null;
+                
+                let opts = Array.isArray(q.options) ? [...q.options] : [];
+                while (opts.length < 4) opts.push("Eksik veri.");
+                if (opts.length > 4) opts = opts.slice(0, 4);
+                
+                let ansIdx = parseInt(q.answerIndex);
+                if (isNaN(ansIdx) || ansIdx < 0 || ansIdx > 3) ansIdx = 0;
+
+                return {
+                    question: q.question,
+                    options: opts,
+                    answerIndex: ansIdx,
+                    explanation: q.explanation || "Detaylı bilimsel açıklama belirtilmemiş."
+                };
+            }).filter(q => q !== null);
+            
+            score = 0;
+            answeredQuestions.clear();
+            updateScoreDisplay();
+
+            if (currentQuizData.length > 0) {
+                currentQuizData.forEach((q, qIndex) => {
+                    const questionDiv = document.createElement('div');
+                    questionDiv.className = "bg-white border border-slate-200 rounded-2xl p-6 relative shadow-sm";
+                    questionDiv.id = `question-${qIndex}`;
+                    
+                    let optionsHTML = '';
+                    q.options.forEach((opt, oIndex) => {
+                        const letter = String.fromCharCode(65 + oIndex);
+                        optionsHTML += `
+                            <button onclick="handleAnswer(${qIndex}, ${oIndex})" 
+                                    id="btn-${qIndex}-${oIndex}"
+                                    class="w-full text-left p-4 mt-3 rounded-xl border-2 border-slate-100 bg-slate-50 hover:border-brand-500 hover:bg-brand-50 transition-all font-medium text-slate-700 flex items-center justify-between group">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 text-sm font-bold group-hover:border-brand-300 group-hover:text-brand-600 shadow-sm">${letter}</span>
+                                    <span class="text-sm leading-snug">${opt}</span>
+                                </div>
+                                <i id="icon-${qIndex}-${oIndex}" class="ph text-2xl hidden"></i>
+                            </button>
+                        `;
+                    });
+
+                    questionDiv.innerHTML = `
+                        <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-bold text-slate-600 mb-4 uppercase tracking-wider border border-slate-200">
+                            Soru ${qIndex + 1}
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900 mb-2 leading-snug text-justify">${q.question}</h3>
+                        <div class="space-y-2">
+                            ${optionsHTML}
+                        </div>
+                        <div id="explanation-${qIndex}" class="hidden mt-5 p-4 rounded-xl text-sm leading-relaxed border border-l-4">
+                        </div>
+                    `;
+                    quizContainer.appendChild(questionDiv);
+                });
+            } else {
+                quizContainer.innerHTML = `
+                    <div class="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                        <i class="ph ph-exam text-5xl text-slate-300 mb-3"></i>
+                        <p class="text-slate-500 font-medium">Test oluşturulabilecek yeterli analitik veri bulunamadı.</p>
+                    </div>`;
+            }
+        }
+
+        function handleAnswer(qIndex, selectedIndex) {
+            if (answeredQuestions.has(qIndex)) return;
+            
+            const questionData = currentQuizData[qIndex];
+            if (!questionData) return;
+            
+            const correctIndex = questionData.answerIndex;
+            const isCorrect = selectedIndex === correctIndex;
+            
+            answeredQuestions.add(qIndex);
+
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`btn-${qIndex}-${i}`);
+                if (!btn) continue;
+                
+                btn.disabled = true;
+                btn.classList.remove('hover:border-brand-500', 'hover:bg-brand-50', 'cursor-pointer');
+                
+                if (i === correctIndex) {
+                    btn.classList.replace('border-slate-100', 'border-emerald-500');
+                    btn.classList.replace('bg-slate-50', 'bg-emerald-50/50');
+                    btn.querySelector('span.flex').classList.replace('text-slate-500', 'text-emerald-700');
+                    btn.querySelector('span.flex').classList.replace('border-slate-200', 'border-emerald-300');
+                    
+                    const icon = document.getElementById(`icon-${qIndex}-${i}`);
+                    if(icon) {
+                        icon.classList.remove('hidden');
+                        icon.classList.add('ph-check-circle', 'text-emerald-600');
+                    }
+                }
+            }
+
+            if (!isCorrect) {
+                const selectedBtn = document.getElementById(`btn-${qIndex}-${selectedIndex}`);
+                if (selectedBtn) {
+                    selectedBtn.classList.replace('border-slate-100', 'border-red-400');
+                    selectedBtn.classList.replace('bg-slate-50', 'bg-red-50/50');
+                    selectedBtn.querySelector('span.flex').classList.replace('text-slate-500', 'text-red-700');
+                    selectedBtn.querySelector('span.flex').classList.replace('border-slate-200', 'border-red-300');
+                    
+                    const selectedIcon = document.getElementById(`icon-${qIndex}-${selectedIndex}`);
+                    if (selectedIcon) {
+                        selectedIcon.classList.remove('hidden');
+                        selectedIcon.classList.add('ph-x-circle', 'text-red-500');
+                    }
+                }
+            } else {
+                score++;
+                updateScoreDisplay();
+            }
+
+            const expDiv = document.getElementById(`explanation-${qIndex}`);
+            if (expDiv) {
+                expDiv.classList.remove('hidden');
+                expDiv.classList.add('fade-in');
+                const explanationText = questionData.explanation;
+                
+                if (isCorrect) {
+                    expDiv.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900');
+                    expDiv.innerHTML = `<div class="font-bold flex items-center gap-1.5 mb-1"><i class="ph-fill ph-check-circle text-emerald-600 text-lg"></i> Akademik Olarak Doğru</div><p class="text-emerald-800 opacity-90 text-justify">${explanationText}</p>`;
+                } else {
+                    expDiv.classList.add('bg-slate-50', 'border-slate-400', 'text-slate-700');
+                    expDiv.innerHTML = `<div class="font-bold flex items-center gap-1.5 mb-1 text-red-600"><i class="ph-fill ph-x-circle text-lg"></i> Yanlış Çıkarım</div><p class="opacity-90 text-justify"><span class="font-semibold text-slate-900">Teknik Doğrusu:</span> ${explanationText}</p>`;
+                }
+            }
+        }
+
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `${score} / ${currentQuizData.length}`;
+            if (score === currentQuizData.length && currentQuizData.length > 0) {
+                scoreDisplay.classList.add('text-emerald-600');
+                scoreDisplay.classList.remove('text-brand-600');
+            }
+        }
+
+        function copyNotes() {
+            if(!rawNotesText) return;
+            
+            const el = document.createElement('textarea');
+            el.value = "PDF Öğrenme Asistanı - Teknik Notlar:\n\n" + rawNotesText;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+
+            const btn = document.querySelector('button[onclick="copyNotes()"]');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<i class="ph-fill ph-check-circle text-lg"></i> Kopyalandı`;
+            btn.classList.add('bg-emerald-50', 'text-emerald-700');
+            btn.classList.remove('text-brand-700', 'bg-brand-50', 'hover:bg-brand-100');
+            
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.classList.remove('bg-emerald-50', 'text-emerald-700');
+                btn.classList.add('text-brand-700', 'bg-brand-50', 'hover:bg-brand-100');
+            }, 2000);
+        }
+
+        function switchTab(tab) {
+            const btnNotes = document.getElementById('tab-notes');
+            const btnQuiz = document.getElementById('tab-quiz');
+            
+            if (tab === 'notes') {
+                btnNotes.className = "flex-1 sm:flex-none px-6 py-4 font-semibold text-sm rounded-t-2xl transition-all duration-200 border-b-2 border-brand-600 text-brand-700 bg-white";
+                btnQuiz.className = "flex-1 sm:flex-none px-6 py-4 font-semibold text-sm rounded-t-2xl transition-all duration-200 border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:bg-white/50";
+                
+                contentNotes.classList.remove('hidden');
+                contentQuiz.classList.add('hidden');
+            } else {
+                btnQuiz.className = "flex-1 sm:flex-none px-6 py-4 font-semibold text-sm rounded-t-2xl transition-all duration-200 border-b-2 border-brand-600 text-brand-700 bg-white";
+                btnNotes.className = "flex-1 sm:flex-none px-6 py-4 font-semibold text-sm rounded-t-2xl transition-all duration-200 border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:bg-white/50";
+                
+                contentQuiz.classList.remove('hidden');
+                contentNotes.classList.add('hidden');
+            }
+        }
+
+        function startProcess() {
+            uploadSection.classList.add('hidden');
+            mainHeader.classList.add('hidden');
+            errorSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            loadingSection.classList.remove('hidden');
+            updateProgress(0, "Hazırlanıyor", "Dosya işleme başlatılıyor...");
+        }
+
+        function showError(msg) {
+            loadingSection.classList.add('hidden');
+            errorSection.classList.remove('hidden');
+            mainHeader.classList.remove('hidden');
+            errorMessage.textContent = msg;
+        }
+
+        function resetApp() {
+            uploadInput.value = '';
+            uploadSection.classList.remove('hidden');
+            mainHeader.classList.remove('hidden');
+            loadingSection.classList.add('hidden');
+            errorSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            switchTab('notes');
+            updateProgress(0, "", "");
+        }
+    </script>
+</body>
+</html>
